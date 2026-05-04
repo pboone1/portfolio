@@ -5,6 +5,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+/** Use URL resolution so `src` is correct even when the project path has spaces. */
+const srcDir = fileURLToPath(new URL("./src", import.meta.url));
+const srcDirPosix = srcDir.replace(/\\/g, "/");
 
 function figmaAssetResolver() {
   return {
@@ -12,7 +15,7 @@ function figmaAssetResolver() {
     resolveId(id: string) {
       if (id.startsWith("figma:asset/")) {
         const filename = id.replace("figma:asset/", "");
-        return path.resolve(__dirname, "src/assets", filename);
+        return path.join(srcDir, "assets", filename);
       }
       return undefined;
     },
@@ -20,20 +23,15 @@ function figmaAssetResolver() {
 }
 
 export default defineConfig({
-  plugins: [
-    figmaAssetResolver(),
-    // The React and Tailwind plugins are both required for Make, even if
-    // Tailwind is not being actively used – do not remove them
-    react(),
-    tailwindcss(),
-  ],
+  // Relative asset URLs so `dist/index.html` works from disk and on nested hosts.
+  base: "./",
+  plugins: [figmaAssetResolver(), react(), tailwindcss()],
   resolve: {
-    alias: {
-      // Alias @ to the src directory
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      // `@/…` imports (explicit pattern — more reliable than a bare `"@"` key in some setups)
+      { find: /^@\//, replacement: `${srcDirPosix}/` },
+      { find: /^@$/, replacement: srcDirPosix },
+    ],
   },
-
-  // File types to support raw imports. Never add .css, .tsx, or .ts files to this.
   assetsInclude: ["**/*.svg", "**/*.csv"],
 });
